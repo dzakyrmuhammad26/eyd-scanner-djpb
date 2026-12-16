@@ -1,0 +1,6 @@
+@import "tailwindcss";
+@source not "../.agents";
+
+@plugin "daisyui" {
+  themes: corporate --default, light;
+}
