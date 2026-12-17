@@ -3,7 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { env } from './config/env.js';
 import { errorHandler, notFoundHandler } from './middlewares/error.middleware.js';
-import apiRoutes from './routes/index.js';
+import scanRoutes from './routes/scan.routes.js';
 
 const app = express();
 
@@ -16,7 +16,7 @@ app.use(
 );
 app.use(express.json({ limit: '15mb' }));
 
-app.use('/api', apiRoutes);
+app.use('/api', scanRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import DocumentSheet from './components/DocumentSheet';
 import DocxVisualViewer from './components/DocxVisualViewer';
 import EditorToolbar from './components/EditorToolbar';
+import Footer from './components/Footer';
 import Header from './components/Header';
 import IssuePopover from './components/IssuePopover';
 import PdfVisualViewer from './components/PdfVisualViewer';
@@ -10,7 +11,6 @@ import {
   checkHealth,
   exportAnnotatedDocx,
   exportAnnotatedPdf,
-  getDictionarySummary,
   scanDocumentFile,
   scanRawText,
 } from './services/scanApi';
@@ -23,7 +23,6 @@ import {
 
 function App() {
   const [serverOnline, setServerOnline] = useState(null);
-  const [dictionaryInfo, setDictionaryInfo] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -54,31 +53,12 @@ function App() {
     return () => clearTimeout(timer);
   }, [toastMessage]);
 
-  const fetchBackendStatus = useCallback(async () => {
-    try {
-      await checkHealth();
-      setServerOnline(true);
-      const summary = await getDictionarySummary().catch(() => null);
-      if (summary) setDictionaryInfo(summary);
-    } catch {
-      setServerOnline(false);
-    }
-  }, []);
-
-  const handleManualRefresh = useCallback(() => {
-    setServerOnline(null);
-    fetchBackendStatus();
-  }, [fetchBackendStatus]);
-
   useEffect(() => {
     let active = true;
     (async () => {
       try {
         await checkHealth();
-        if (!active) return;
-        setServerOnline(true);
-        const summary = await getDictionarySummary().catch(() => null);
-        if (active && summary) setDictionaryInfo(summary);
+        if (active) setServerOnline(true);
       } catch {
         if (active) setServerOnline(false);
       }
@@ -449,12 +429,11 @@ function App() {
   const hasVisualFile = isOriginalDocx || isOriginalPdf;
 
   return (
-    <div className="min-h-screen bg-base-200 flex flex-col">
-      <Header
-        serverOnline={serverOnline}
-        dictionaryInfo={dictionaryInfo}
-        onRefreshHealth={handleManualRefresh}
-      />
+    <div
+      id="top"
+      className={`min-h-screen flex flex-col ${report ? 'bg-base-200/50' : 'bg-base-100'}`}
+    >
+      <Header onResetHome={handleResetScan} />
 
       {report && (
         <EditorToolbar
@@ -581,6 +560,8 @@ function App() {
           </div>
         </div>
       )}
+
+      <Footer />
     </div>
   );
 }

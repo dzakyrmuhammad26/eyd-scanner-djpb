@@ -37,11 +37,6 @@ export async function checkHealth() {
   }
 }
 
-export async function getDictionarySummary() {
-  const response = await fetch(`${API_BASE_URL}/api/dictionaries/summary`);
-  return parseJsonResponse(response);
-}
-
 export async function scanDocumentFile(file, options = {}) {
   const formData = new FormData();
   formData.append('document', file);

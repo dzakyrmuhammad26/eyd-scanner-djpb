@@ -782,3 +782,49 @@ test('Mode Review: annotateOriginalPdfBuffer menyematkan Highlight & Notes asli 
   });
   assert.equal(validateFileSignature(summaryDocx, '.docx'), 'docx');
 });
+
+test('Regresi Morfologi: "menembui", "Kerana", dan "dijalan" terdeteksi sementara nama setelah "pak" dilewati', () => {
+  initSpellchecker();
+
+  const text = 'Perjalanan dinas pak suwoto menembui berbagai masalah. Kerana dia macet dijalan';
+  const issues = analyzeParagraph(text, 0);
+  const byOriginal = new Map(issues.map((i) => [i.original, i]));
+
+  assert.equal(byOriginal.has('suwoto'), false, 'Nama setelah penanda "pak" harus dilewati');
+
+  assert.ok(byOriginal.has('menembui'), '"menembui" wajib terdeteksi sebagai typo');
+  assert.equal(byOriginal.get('menembui').suggestions[0], 'menemui');
+
+  assert.ok(byOriginal.has('Kerana'), '"Kerana" wajib terdeteksi');
+  assert.deepEqual(byOriginal.get('Kerana').suggestions, ['Karena']);
+
+  assert.ok(byOriginal.has('dijalan'), '"dijalan" wajib terdeteksi sebagai tidak baku');
+  assert.deepEqual(byOriginal.get('dijalan').suggestions, ['di jalan']);
+
+  // K-T-S-P tak luluh (mempakai, mempublikasi, mengkorupsi) wajib tertangkap,
+  // sedangkan klaster konsonan (mengkritik, memproses, mentransformasi) tetap sah.
+  const ktspIssues = analyzeParagraph(
+    'Petugas mempakai aturan lama dan mempublikasi data serta mengkorupsi waktu, padahal pimpinan mengkritik, memproses, dan mentransformasi layanan.',
+    0
+  );
+  const ktspWords = new Set(ktspIssues.map((i) => i.original));
+  assert.ok(ktspWords.has('mempakai'));
+  assert.ok(ktspWords.has('mempublikasi'));
+  assert.ok(ktspWords.has('mengkorupsi'));
+  assert.equal(ktspWords.has('mengkritik'), false);
+  assert.equal(ktspWords.has('memproses'), false);
+  assert.equal(ktspWords.has('mentransformasi'), false);
+});
+
+test('Whitelist DJPb mengenali istilah PPA, PAPK, KBU, SKKI, MSKI, VERA, aplikasi & istilah perbendaharaan', () => {
+  initSpellchecker();
+
+  const text =
+    'Bidang PPA, PAPK, SKKI, dan KBU pada Kanwil DJPb berkoordinasi dengan Seksi MSKI serta VERA KPPN melalui MyIntress, OMSPAN, Digipay, SINTESA, HAI-DJPb, dan Nadine untuk bimtek monev SPTJM, NTPN, serta laporan LKBUN.';
+  const issues = analyzeParagraph(text, 0, { checkCapitalizedWords: true });
+  assert.equal(issues.length, 0, `Tidak boleh ada false positive pada istilah DJPb: ${JSON.stringify(issues)}`);
+
+  const encliticText = 'PPA-nya dan PAPK-nya telah diverifikasi oleh KBU.';
+  const encliticIssues = analyzeParagraph(encliticText, 0, { checkCapitalizedWords: true });
+  assert.equal(encliticIssues.length, 0);
+});

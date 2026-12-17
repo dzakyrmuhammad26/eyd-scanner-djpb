@@ -13,7 +13,7 @@ Aplikasi web berarsitektur **decoupled** (Frontend & Backend terpisah) untuk mem
 |                                      |    POST /api/scan/text (JSON)         |                                        |
 |  - EditorToolbar (Undo/Redo, Unduh)  |    POST /api/export/docx (.docx)      |  - Validasi magic bytes & ukuran file  |
 |  - DocumentSheet (1 kolom fokus)     |    GET  /api/health                   |  - Ekstraksi cerdas DOCX & baris PDF   |
-|  - IssuePopover (klik garis bawah)   |    GET  /api/dictionaries/summary     |  - Mesin 3 Lapisan + anti-false-pos    |
+|  - IssuePopover (klik garis bawah)   |    POST /api/export/pdf (.pdf)        |  - Mesin 3 Lapisan + anti-false-pos    |
 |                                      |                                       |  - Patch XML DOCX asli / Generate DOCX |
 +--------------------------------------+                                       +----------------------------------------+
 ```
@@ -34,7 +34,6 @@ Aplikasi web berarsitektur **decoupled** (Frontend & Backend terpisah) untuk mem
 ## 2. Kontrak API Backend
 
 - `GET /api/health` — Cek status server backend.
-- `GET /api/dictionaries/summary` — Ringkasan jumlah entri kamus Indonesia & whitelist DJPb.
 - `POST /api/scan/file` — `multipart/form-data` (`document`, opsional `checkCapitalizedWords`).
 - `POST /api/scan/text` — `application/json` (`{ "text": "...", "checkCapitalizedWords": false }`).
 - `POST /api/export/docx` — Mengembalikan biner `.docx` hasil perbaikan (`multipart/form-data` bila mem-patch `.docx` asli, atau `application/json` untuk men-generate `.docx` baru).

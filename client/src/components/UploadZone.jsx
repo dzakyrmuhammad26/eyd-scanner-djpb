@@ -59,14 +59,25 @@ function UploadZone({ isLoading, onScanFile, onScanText, onClientError }) {
   }
 
   return (
-    <section className="card card-border bg-base-100 shadow-xs max-w-2xl mx-auto mt-4">
+    <section
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (activeTab === 'file') setIsDragging(true);
+      }}
+      onDragLeave={() => setIsDragging(false)}
+      onDrop={(e) => {
+        if (activeTab === 'file') handleDrop(e);
+      }}
+      className={`card card-border bg-base-100 shadow-xs max-w-2xl mx-auto transition-colors ${
+        isDragging ? 'ring-2 ring-primary' : ''
+      }`}
+    >
       <div className="card-body gap-5">
         <div>
-          <h1 className="card-title text-xl">Review &amp; Tandai Dokumen Dinas (DOCX / PDF)</h1>
+          <h1 className="card-title text-xl">Review Dokumen Dinas (.docx / .pdf)</h1>
           <p className="text-sm text-base-content/70 mt-1">
-            Aplikasi hanya menandai kata yang berpotensi salah ketik, tidak baku, atau kurang tepat
-            secara EYD. Anda menentukan sendiri mana kata yang aman atau perlu direvisi, lalu unduh
-            dalam bentuk komentar Word atau highlight PDF tanpa mengubah format asli.
+            Menandai potensi typo, kata tidak baku KBBI, dan tanda baca EYD V tanpa mengubah teks
+            atau format dokumen asli.
           </p>
         </div>
 
@@ -91,123 +102,49 @@ function UploadZone({ isLoading, onScanFile, onScanText, onClientError }) {
 
         {activeTab === 'file' ? (
           <form onSubmit={handleFileSubmit} className="space-y-4">
-            <div
-              onDragOver={(e) => {
-                e.preventDefault();
-                setIsDragging(true);
-              }}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={handleDrop}
-              onClick={() => fileInputRef.current?.click()}
-              className={`border-2 border-dashed rounded-box p-8 text-center cursor-pointer transition-colors ${
-                isDragging
-                  ? 'border-primary bg-primary/5'
-                  : 'border-base-300 hover:border-base-content/40 bg-base-200/40'
-              }`}
-            >
+            <fieldset className="fieldset">
+              <legend className="fieldset-legend">Pilih atau seret file dokumen</legend>
               <input
                 ref={fileInputRef}
                 type="file"
                 accept=".docx,.pdf"
-                className="hidden"
+                className="file-input w-full"
                 onChange={(e) => validateAndSelectFile(e.target.files?.[0])}
               />
-              <p className="font-semibold text-sm sm:text-base">
-                {selectedFile
-                  ? selectedFile.name
-                  : 'Seret file .docx atau .pdf ke sini, atau klik untuk memilih'}
+              <p className="label">
+                Maksimal {MAX_FILE_SIZE_MB} MB • Mendukung .docx dan .pdf berbasis teks digital
               </p>
-              <p className="text-xs text-base-content/60 mt-1">
-                {selectedFile
-                  ? `${(selectedFile.size / 1024).toFixed(1)} KB • ${
-                      selectedFile.name.toLowerCase().endsWith('.docx')
-                        ? 'Hasil review dapat diunduh sebagai komentar Word (.docx) tanpa mengubah teks asli'
-                        : 'Hasil review dapat diunduh sebagai PDF ber-anotasi (highlight + catatan) tanpa merusak layout'
-                    }`
-                  : `Maksimal ${MAX_FILE_SIZE_MB} MB • Mendukung DOCX dan PDF berbasis teks digital`}
-              </p>
-            </div>
+            </fieldset>
 
-            <div className="space-y-1.5">
-              <label className="flex items-center justify-between gap-3 py-0.5 cursor-pointer">
-                <span className="text-xs text-base-content/75">
-                  Tandai kata asing (Inggris) yang belum dicetak miring (Info EYD V)
-                </span>
-                <input
-                  type="checkbox"
-                  className="toggle toggle-xs"
-                  checked={showForeignInfo}
-                  onChange={(e) => setShowForeignInfo(e.target.checked)}
-                />
-              </label>
-
-              <label className="flex items-center justify-between gap-3 py-0.5 cursor-pointer">
-                <span className="text-xs text-base-content/75">
-                  Periksa juga kata berhuruf kapital (nama orang, jalan, atau instansi)
-                </span>
-                <input
-                  type="checkbox"
-                  className="toggle toggle-xs"
-                  checked={checkCapitalizedWords}
-                  onChange={(e) => setCheckCapitalizedWords(e.target.checked)}
-                />
-              </label>
-            </div>
-
-            <div className="flex items-center justify-end gap-2">
-              {selectedFile && (
+            {selectedFile && (
+              <div className="alert alert-soft text-xs">
+                <div className="flex-1 min-w-0">
+                  <div className="font-semibold truncate">{selectedFile.name}</div>
+                  <div className="text-base-content/70">
+                    {(selectedFile.size / 1024).toFixed(1)} KB •{' '}
+                    {selectedFile.name.toLowerCase().endsWith('.docx')
+                      ? 'Hasil review diekspor sebagai Komentar Word (.docx) tanpa mengubah teks asli'
+                      : 'Hasil review diekspor sebagai PDF Ber-anotasi (.pdf) tanpa merusak layout'}
+                  </div>
+                </div>
                 <button
                   type="button"
-                  className="btn btn-ghost btn-sm"
+                  className="btn btn-ghost btn-xs"
                   disabled={isLoading}
                   onClick={() => {
                     setSelectedFile(null);
                     if (fileInputRef.current) fileInputRef.current.value = '';
                   }}
                 >
-                  Ganti File
+                  Hapus
                 </button>
-              )}
-              <button
-                type="submit"
-                className="btn btn-primary btn-sm sm:btn-md"
-                disabled={isLoading || !selectedFile}
-              >
-                {isLoading && <span className="loading loading-spinner loading-xs" />}
-                {isLoading ? 'Memindai...' : 'Mulai Pindai Dokumen'}
-              </button>
-            </div>
-          </form>
-        ) : (
-          <form onSubmit={handleTextSubmit} className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <label htmlFor="raw-eyd-text" className="text-sm font-medium">
-                Tempel teks surat / nota dinas:
-              </label>
-              <button
-                type="button"
-                className="btn btn-xs"
-                onClick={() => {
-                  onClientError('');
-                  setRawText(SAMPLE_DJPB_TEXT);
-                }}
-              >
-                Muat Contoh Surat Dinas
-              </button>
-            </div>
+              </div>
+            )}
 
-            <textarea
-              id="raw-eyd-text"
-              rows={6}
-              className="textarea w-full leading-relaxed"
-              placeholder="Tempel teks dokumen di sini..."
-              value={rawText}
-              onChange={(e) => setRawText(e.target.value)}
-            />
-
-            <div className="space-y-1.5">
-              <label className="flex items-center justify-between gap-3 py-0.5 cursor-pointer">
-                <span className="text-xs text-base-content/75">
+            <fieldset className="fieldset bg-base-200/50 border border-base-300 rounded-box px-4 py-3">
+              <legend className="fieldset-legend">Opsi Pemeriksaan</legend>
+              <label className="flex items-center justify-between gap-3 py-1 cursor-pointer">
+                <span className="text-xs text-base-content/80">
                   Tandai kata asing (Inggris) yang belum dicetak miring (Info EYD V)
                 </span>
                 <input
@@ -218,8 +155,8 @@ function UploadZone({ isLoading, onScanFile, onScanText, onClientError }) {
                 />
               </label>
 
-              <label className="flex items-center justify-between gap-3 py-0.5 cursor-pointer">
-                <span className="text-xs text-base-content/75">
+              <label className="flex items-center justify-between gap-3 py-1 cursor-pointer">
+                <span className="text-xs text-base-content/80">
                   Periksa juga kata berhuruf kapital (nama orang, jalan, atau instansi)
                 </span>
                 <input
@@ -229,12 +166,76 @@ function UploadZone({ isLoading, onScanFile, onScanText, onClientError }) {
                   onChange={(e) => setCheckCapitalizedWords(e.target.checked)}
                 />
               </label>
-            </div>
+            </fieldset>
 
-            <div className="flex justify-end">
+            <div className="card-actions justify-end">
               <button
                 type="submit"
-                className="btn btn-primary btn-sm sm:btn-md"
+                className="btn btn-primary"
+                disabled={isLoading || !selectedFile}
+              >
+                {isLoading && <span className="loading loading-spinner loading-xs" />}
+                {isLoading ? 'Memindai...' : 'Mulai Review Dokumen'}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <form onSubmit={handleTextSubmit} className="space-y-4">
+            <fieldset className="fieldset">
+              <div className="flex items-center justify-between gap-2">
+                <legend className="fieldset-legend">Tempel teks surat / nota dinas</legend>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-xs"
+                  onClick={() => {
+                    onClientError('');
+                    setRawText(SAMPLE_DJPB_TEXT);
+                  }}
+                >
+                  Muat Contoh Teks
+                </button>
+              </div>
+              <textarea
+                id="raw-eyd-text"
+                rows={6}
+                className="textarea w-full leading-relaxed"
+                placeholder="Tempel teks dokumen di sini..."
+                value={rawText}
+                onChange={(e) => setRawText(e.target.value)}
+              />
+            </fieldset>
+
+            <fieldset className="fieldset bg-base-200/50 border border-base-300 rounded-box px-4 py-3">
+              <legend className="fieldset-legend">Opsi Pemeriksaan</legend>
+              <label className="flex items-center justify-between gap-3 py-1 cursor-pointer">
+                <span className="text-xs text-base-content/80">
+                  Tandai kata asing (Inggris) yang belum dicetak miring (Info EYD V)
+                </span>
+                <input
+                  type="checkbox"
+                  className="toggle toggle-xs"
+                  checked={showForeignInfo}
+                  onChange={(e) => setShowForeignInfo(e.target.checked)}
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-3 py-1 cursor-pointer">
+                <span className="text-xs text-base-content/80">
+                  Periksa juga kata berhuruf kapital (nama orang, jalan, atau instansi)
+                </span>
+                <input
+                  type="checkbox"
+                  className="toggle toggle-xs"
+                  checked={checkCapitalizedWords}
+                  onChange={(e) => setCheckCapitalizedWords(e.target.checked)}
+                />
+              </label>
+            </fieldset>
+
+            <div className="card-actions justify-end">
+              <button
+                type="submit"
+                className="btn btn-primary"
                 disabled={isLoading || !rawText.trim()}
               >
                 {isLoading && <span className="loading loading-spinner loading-xs" />}
