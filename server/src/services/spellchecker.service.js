@@ -2,9 +2,16 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gunzipSync } from 'node:zlib';
 import { createSpellingDictionaryFromTrieFile } from 'cspell-dictionary';
-import { hasValidAffixDecomposition, isKnownRoot } from './eyd/morphology.service.js';
+import { isEnglishWord, loadEnglishDictionary } from './eyd/englishTerms.service.js';
+import {
+  hasValidAffixDecomposition,
+  isKnownRoot,
+  suggestCircumfixCandidates,
+  suggestReduplicationCandidates,
+} from './eyd/morphology.service.js';
+
+export { isEnglishWord };
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -30,40 +37,17 @@ for (const target of Object.values(nonstandardRaw.phrases || {})) {
 }
 
 let indonesianDictionary = null;
-let englishDictionary = null;
-
-function loadTrieDictionary({ packageConfig, relativeParts, gzipped, name, locale }) {
-  const extConfigPath = require.resolve(packageConfig);
-  const triePath = path.join(path.dirname(extConfigPath), ...relativeParts);
-  const rawBuffer = readFileSync(triePath);
-  const trieData = gzipped ? gunzipSync(rawBuffer).toString('utf8') : rawBuffer.toString('utf8');
-  return createSpellingDictionaryFromTrieFile(trieData, name, triePath, { locale });
-}
 
 function loadIndonesianDictionary() {
-  if (!indonesianDictionary) {
-    indonesianDictionary = loadTrieDictionary({
-      packageConfig: '@cspell/dict-id-id/cspell-ext.json',
-      relativeParts: ['dict', 'id-id.trie'],
-      gzipped: false,
-      name: 'id-id',
-      locale: 'id-ID',
-    });
-  }
-  return indonesianDictionary;
-}
+  if (indonesianDictionary) return indonesianDictionary;
 
-function loadEnglishDictionary() {
-  if (!englishDictionary) {
-    englishDictionary = loadTrieDictionary({
-      packageConfig: '@cspell/dict-en_us/cspell-ext.json',
-      relativeParts: ['en_US.trie.gz'],
-      gzipped: true,
-      name: 'en-us',
-      locale: 'en-US',
-    });
-  }
-  return englishDictionary;
+  const extConfigPath = require.resolve('@cspell/dict-id-id/cspell-ext.json');
+  const triePath = path.join(path.dirname(extConfigPath), 'dict', 'id-id.trie');
+  const trieData = readFileSync(triePath, 'utf8');
+  indonesianDictionary = createSpellingDictionaryFromTrieFile(trieData, 'id-id', triePath, {
+    locale: 'id-ID',
+  });
+  return indonesianDictionary;
 }
 
 /**
@@ -98,11 +82,6 @@ export function initSpellchecker() {
   return loadIndonesianDictionary();
 }
 
-export function isEnglishWord(word) {
-  if (!word || typeof word !== 'string' || word.length < 3) return false;
-  return loadEnglishDictionary().has(word.toLowerCase(), { ignoreCase: true });
-}
-
 export function isWhitelisted(word) {
   if (!word) return false;
   return whitelistExact.has(word) || whitelistLower.has(word.toLowerCase());
@@ -128,7 +107,7 @@ export function checkWord(word) {
     return { correct: true, suggestions: [] };
   }
 
-  const rawSuggestions = idDict.suggest(lower, { numSuggestions: 8 });
+  const rawSuggestions = idDict.suggest(lower, { numSuggestions: 12 });
   const isCapitalized = /^\p{Lu}/u.test(word);
   const maxAllowedDistance = lower.length <= 4 ? 1 : 2;
   const ranked = [];
@@ -144,6 +123,25 @@ export function checkWord(word) {
       }
       seen.add(splitCandidate.toLowerCase());
       ranked.push({ candidate: splitCandidate, dist: 1 });
+    }
+  }
+
+  for (const extraWord of [
+    ...suggestCircumfixCandidates(idDict, lower, whitelistLower),
+    ...suggestReduplicationCandidates(idDict, lower, whitelistLower),
+  ]) {
+    const candLower = extraWord.toLowerCase();
+    const dist = damerauLevenshtein(lower, candLower);
+    if (dist > maxAllowedDistance + (lower.includes('-') ? 1 : 0)) continue;
+
+    let candidate = extraWord;
+    if (isCapitalized && !/^\p{Lu}/u.test(candidate)) {
+      candidate = candidate.charAt(0).toUpperCase() + candidate.slice(1);
+    }
+
+    if (!seen.has(candLower) && candidate !== word) {
+      seen.add(candLower);
+      ranked.push({ candidate, dist });
     }
   }
 

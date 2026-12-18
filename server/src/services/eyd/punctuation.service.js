@@ -107,10 +107,12 @@ function collectSentenceStartCapitalization(text, issues, protectedSpans) {
 
     if (punctChar === '.') {
       const beforeText = text.slice(0, punctIndex);
+      if (beforeText.endsWith('.')) continue;
       const tokenBefore = beforeText.match(/([\p{L}.]+)$/u)?.[1] || '';
       if (
         ABBREVIATIONS_BEFORE_DOT.has(tokenBefore.toLowerCase()) ||
         /^[\p{L}]$/u.test(tokenBefore) ||
+        /^(?:[\p{L}]\.)+[\p{L}]$/u.test(tokenBefore) ||
         /\d$/.test(beforeText)
       ) {
         continue;

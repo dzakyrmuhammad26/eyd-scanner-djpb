@@ -29,6 +29,7 @@ import {
   isEnglishWord,
 } from '../src/services/spellchecker.service.js';
 import { AppError } from '../src/utils/appError.js';
+import { buildSafeDownloadName } from '../src/utils/request.utils.js';
 
 test('analyzeParagraph mendeteksi typo, kata tidak baku, dan EYD tanda baca tanpa menandai istilah DJPb', () => {
   initSpellchecker();
@@ -827,4 +828,78 @@ test('Whitelist DJPb mengenali istilah PPA, PAPK, KBU, SKKI, MSKI, VERA, aplikas
   const encliticText = 'PPA-nya dan PAPK-nya telah diverifikasi oleh KBU.';
   const encliticIssues = analyzeParagraph(encliticText, 0, { checkCapitalizedWords: true });
   assert.equal(encliticIssues.length, 0);
+});
+
+test('Morfologi ketidak-...-an, bentuk terikat serangkai (nontunai, subkomponen), dan gabungan berimbuhan (ditatausahakan)', () => {
+  initSpellchecker();
+
+  const text =
+    'Ketidakhadiran pegawai maupun ketidakhadirannya tidak menghambat ketidaksesuaian, ketidakpastian, dan ketidakberkelanjutan; transaksi nontunai pada subkomponen serta subkegiatan antarsatker tetap ditatausahakan secara seoptimal mungkin.';
+  const issues = analyzeParagraph(text, 0, { checkCapitalizedWords: true });
+  assert.equal(issues.length, 0, `Tidak boleh ada false positive pada kata baku: ${JSON.stringify(issues)}`);
+
+  const typoText = 'Ketidakadiran pegawai menyebabkan tindaklanjut tertunda.';
+  const typoIssues = analyzeParagraph(typoText, 0, { checkCapitalizedWords: true });
+  const originals = new Set(typoIssues.map((i) => i.original));
+  assert.ok(originals.has('Ketidakadiran'), 'Typo "Ketidakadiran" tetap harus terdeteksi');
+  const ketidakIssue = typoIssues.find((i) => i.original === 'Ketidakadiran');
+  assert.equal(ketidakIssue?.suggestions[0], 'Ketidakhadiran');
+  assert.ok(originals.has('tindaklanjut'), 'Kata tidak baku "tindaklanjut" tetap harus terdeteksi');
+});
+
+test('Reduplikasi berimbuhan (Perundang-undangan, Sebenar-benarnya), istilah Inggris (Cybersecurity), dan perluasan kata tidak baku KBBI', () => {
+  initSpellchecker();
+
+  const validRedup =
+    'Perundang-undangan tersebut sebenar-benarnya telah dibahas sejelas-jelasnya, dibesar-besarkan, dan saling tolong-menolong.';
+  const validIssues = analyzeParagraph(validRedup, 0, { checkCapitalizedWords: true });
+  assert.equal(validIssues.length, 0, `Reduplikasi baku tidak boleh ditandai: ${JSON.stringify(validIssues)}`);
+
+  const foreignText = 'Sistem Cybersecurity, microservices, dan onboarding harus diperkuat.';
+  const foreignIssues = analyzeParagraph(foreignText, 0, { checkCapitalizedWords: true });
+  const byOrig = new Map(foreignIssues.map((i) => [i.original, i]));
+  assert.equal(byOrig.get('Cybersecurity')?.category, 'KATA_ASING');
+  assert.equal(byOrig.get('microservices')?.category, 'KATA_ASING');
+  assert.equal(byOrig.get('onboarding')?.category, 'KATA_ASING');
+
+  // Jika sudah dicetak miring (italic), istilah Inggris tidak ditandai
+  const italicIssues = analyzeParagraph('Cybersecurity penting.', 0, {
+    checkCapitalizedWords: true,
+    marks: [{ start: 0, end: 13, italic: true, bold: false, monospace: false }],
+  });
+  assert.equal(italicIssues.length, 0);
+
+  const nonstandardText =
+    'Data aksesoris di brangkas harus diperbaharui dan mengkonfirmasi jadwal pasca panen non aktif tsb.';
+  const nsIssues = analyzeParagraph(nonstandardText, 0);
+  const nsMap = new Map(nsIssues.map((i) => [i.original, i]));
+  assert.deepEqual(nsMap.get('aksesoris')?.suggestions, ['aksesori']);
+  assert.deepEqual(nsMap.get('brangkas')?.suggestions, ['brankas']);
+  assert.deepEqual(nsMap.get('diperbaharui')?.suggestions, ['diperbarui']);
+  assert.deepEqual(nsMap.get('mengkonfirmasi')?.suggestions, ['mengonfirmasi']);
+  assert.deepEqual(nsMap.get('pasca panen')?.suggestions, ['pascapanen']);
+  assert.deepEqual(nsMap.get('non aktif')?.suggestions, ['nonaktif']);
+  assert.deepEqual(nsMap.get('tsb')?.suggestions, ['tersebut']);
+
+  // Typo pada reduplikasi tetap terdeteksi (termasuk bentuk tanpa akhiran wajib seperti sebenar-benar) dengan saran yang tepat
+  const redupTypo = analyzeParagraph('Aturan perundag-undangan dan sebenr-benarnya serta sebenar-benar tidak berlaku.', 0);
+  const redupByOrig = new Map(redupTypo.map((i) => [i.original, i]));
+  assert.equal(redupByOrig.get('perundag-undangan')?.suggestions[0], 'perundang-undangan');
+  assert.equal(redupByOrig.get('sebenr-benarnya')?.suggestions[0], 'sebenar-benarnya');
+  assert.equal(redupByOrig.get('sebenar-benar')?.suggestions[0], 'sebenar-benarnya');
+
+  // Gelar bertitik ganda (S.E., M.M.), elipsis (...), dan typo berulang >= 3x tetap akurat
+  const titleEllipsis = analyzeParagraph(
+    'Bapak Budi Santoso, S.E., M.M. menyampaikan laporan... lalu menutup rapat.',
+    0
+  );
+  assert.equal(titleEllipsis.length, 0);
+
+  const repeatedTypo = scanRawText(
+    'Tahap satu anggarn cair.\n\nTahap dua anggarn cair.\n\nTahap tiga anggarn cair.'
+  );
+  assert.equal(repeatedTypo.issues.filter((i) => i.original === 'anggarn').length, 3);
+
+  const safeName = buildSafeDownloadName('../../etc/passwd\r\nX-Injected: 1.docx', '.docx');
+  assert.ok(!safeName.includes('..') && !safeName.includes('\r') && !safeName.includes('\n'));
 });

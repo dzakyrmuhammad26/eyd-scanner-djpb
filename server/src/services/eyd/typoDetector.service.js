@@ -115,8 +115,8 @@ function evaluateUnknownWord({ token, start, end, issues, showForeignInfo, docFr
     return;
   }
 
-  // L7: Konsistensi dokumen — istilah khusus yang konsisten muncul >= 3 kali bukan typo
-  if (docFreq && (docFreq.get(token.toLowerCase()) || 0) >= 3) {
+  // L7: Konsistensi dokumen — istilah khusus tanpa saran typo kamus yang konsisten muncul >= 3 kali bukan typo
+  if (result.suggestions.length === 0 && docFreq && (docFreq.get(token.toLowerCase()) || 0) >= 3) {
     return;
   }
 
@@ -135,11 +135,42 @@ function evaluateUnknownWord({ token, start, end, issues, showForeignInfo, docFr
 }
 
 function collectHyphenatedTokenIssues(token, start, { issues, checkCapitalizedWords, showForeignInfo, docFreq }) {
+  // Cek bentuk utuh terlebih dahulu (menangani kata ulang berimbuhan seperti perundang-undangan & sebenar-benarnya)
+  const wholeResult = checkWord(token);
+  if (wholeResult.correct) return;
+
+  // Cek apakah seluruh token berhubung merupakan istilah Inggris utuh (mis. e-commerce, zero-trust)
+  if (isEnglishWord(token)) {
+    evaluateUnknownWord({
+      token,
+      start,
+      end: start + token.length,
+      issues,
+      showForeignInfo,
+      docFreq,
+    });
+    return;
+  }
+
   const parts = token.split('-');
   const allPartsValid = parts.every(
     (part, idx) => isValidHyphenPart(part, idx, parts.length) || checkWord(part).correct
   );
   if (allPartsValid) return;
+
+  // Jika bagian kata tidak valid dan bentuk utuh memiliki saran reduplikasi khusus (mis. "sebenar-benar" -> "sebenar-benarnya")
+  if (wholeResult.suggestions.some((s) => s.includes('-'))) {
+    issues.push({
+      start,
+      end: start + token.length,
+      original: token,
+      suggestions: wholeResult.suggestions,
+      category: 'TYPO',
+      rule: 'Ejaan Kamus Bahasa Indonesia',
+      reason: `Penulisan kata ulang "${token}" kurang tepat. Kemungkinan maksud Anda adalah "${wholeResult.suggestions[0]}".`,
+    });
+    return;
+  }
 
   let cursor = start;
   for (let idx = 0; idx < parts.length; idx += 1) {

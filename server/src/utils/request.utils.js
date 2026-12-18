@@ -27,10 +27,13 @@ export function parseRequestPayload(body) {
  * Membersihkan nama file unduhan agar aman dari path traversal dan injeksi header HTTP.
  */
 export function buildSafeDownloadName(rawName, targetExt, suffix = '_hasil_review') {
-  const base =
-    path
-      .basename(rawName || 'dokumen-hasil-review', path.extname(rawName || ''))
-      .replace(/[^\w\s.-]/g, '_')
-      .trim() || 'dokumen-hasil-review';
+  const sanitized = path
+    .basename(rawName || 'dokumen-hasil-review', path.extname(rawName || ''))
+    .replace(/[\r\n\t\0]/g, ' ')
+    .replace(/[^\w .-]/g, '_')
+    .replace(/\s+/g, ' ')
+    .replace(/^\.+/, '')
+    .trim();
+  const base = sanitized || 'dokumen-hasil-review';
   return `${base}${suffix}${targetExt}`;
 }

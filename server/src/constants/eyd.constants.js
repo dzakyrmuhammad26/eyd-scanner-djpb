@@ -68,6 +68,40 @@ export const BOUND_HYPHEN_PREFIXES = new Set([
   'e',
 ]);
 
+// Bentuk terikat (bound prefixes) yang sah saat dirangkai dengan kata dasar Bahasa Indonesia (mis. nontunai, subkomponen)
+export const BOUND_COMPOUND_PREFIXES = [
+  'non',
+  'sub',
+  'pra',
+  'pasca',
+  'antar',
+  'intra',
+  'ekstra',
+  'ultra',
+  'infra',
+  'semi',
+  'anti',
+  'swa',
+  'dwi',
+  'tri',
+  'panca',
+  'mikro',
+  'makro',
+  'multi',
+  'inter',
+  'trans',
+];
+
+// Gabungan kata yang ditulis serangkai saat mendapat imbuhan depan + belakang (mis. penindaklanjutan, ditatausahakan)
+export const COMPOUND_AFFIX_STEMS = new Set([
+  'tindaklanjut',
+  'tatausaha',
+  'tanggungjawab',
+  'sebarluas',
+  'serahterima',
+  'alihfungsi',
+]);
+
 // Enklitik yang sah saat dirangkai dengan tanda hubung setelah singkatan/kata asing (mis. PPA-nya, DIPA-nya)
 export const BOUND_HYPHEN_ENCLITICS = new Set(['nya', 'lah', 'kah', 'pun']);
 
@@ -81,8 +115,10 @@ export const SUFFIXES = ['', 'kan', 'an', 'i'];
  * - meny- / peny- + [s]osialisasi -> menyosialisasikan / penyosialisasian
  * - mem-  / pem-  + [p]ublikasi   -> memublikasikan / pemublikasian
  * - menge-/ penge-+ kata 1 suku   -> mengecek / pengesahan
+ * - ketidak-...-an                -> ketidakhadiran / ketidakpastian
  */
 export const PREFIX_RULES = [
+  { prefix: 'ketidak', restore: [''], minRoot: 3, requiredSuffix: 'an' },
   { prefix: 'menge', restore: [''], minRoot: 3, maxRoot: 4 },
   { prefix: 'penge', restore: [''], minRoot: 3, maxRoot: 4 },
   { prefix: 'meng', restore: ['', 'k', 'g', 'h'], minRoot: 6, enforceKtsp: true },
@@ -102,6 +138,7 @@ export const PREFIX_RULES = [
   { prefix: 'ber', restore: [''], minRoot: 6 },
   { prefix: 'ter', restore: [''], minRoot: 6 },
   { prefix: 'per', restore: [''], minRoot: 6, requiredSuffix: 'an' },
+  { prefix: 'se', restore: [''], minRoot: 7 },
   // Konfiks ke-...-an wajib berakhiran -an (mencegah "kerana" lolos sebagai ke+rana)
   { prefix: 'ke', restore: [''], minRoot: 5, requiredSuffix: 'an' },
 ];

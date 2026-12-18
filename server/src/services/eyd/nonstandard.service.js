@@ -69,7 +69,9 @@ export function collectNonstandardPhraseIssues(text, issues, protectedSpans) {
  * Mendeteksi kata tidak baku tunggal menurut daftar KBBI (mis. "tehnik" -> "teknik").
  */
 export function collectNonstandardWordIssues(text, issues, protectedSpans, marks = []) {
-  const wordRegex = /(?<![\p{L}\p{N}_.-])([\p{L}]+(?:'[\p{L}]+)?)(?![\p{L}\p{N}_.-])/gu;
+  // Izinkan tanda titik akhir kalimat (mis. "resiko." atau "tsb."), tetapi hindari fragmen singkatan/domain (mis. "s.d." / "a.b")
+  const wordRegex =
+    /(?<![\p{L}\p{N}_-]|[\p{L}\p{N}]\.)([\p{L}]+(?:'[\p{L}]+)?)(?![\p{L}\p{N}_-]|\.[\p{L}\p{N}])/gu;
   let match;
 
   while ((match = wordRegex.exec(text)) !== null) {
