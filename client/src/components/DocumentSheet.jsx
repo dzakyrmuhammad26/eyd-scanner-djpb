@@ -254,22 +254,22 @@ function DocumentSheet({
 
   return (
     <article className="max-w-4xl mx-auto bg-base-100 rounded-box border border-base-300 shadow-xs px-4 py-5 sm:px-16 sm:py-12">
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 sm:pb-4 mb-5 sm:mb-7 border-b border-base-200 text-xs text-base-content/60 font-sans">
-        <span>Lembar Peninjauan Dokumen</span>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:gap-4">
-          <span className="underline decoration-error decoration-wavy decoration-2 underline-offset-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-3.5 sm:pb-4 mb-5 sm:mb-7 border-b border-base-200 text-xs text-base-content/60 font-sans">
+        <span className="font-medium text-base-content/70">Lembar Peninjauan Dokumen</span>
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 sm:gap-4 text-[11px] sm:text-xs leading-6">
+          <span className="whitespace-nowrap pb-0.5 underline decoration-error decoration-wavy decoration-2 underline-offset-4">
             Typo
           </span>
-          <span className="underline decoration-warning decoration-2 underline-offset-4">
+          <span className="whitespace-nowrap pb-0.5 underline decoration-warning decoration-2 underline-offset-4">
             Kata Tidak Baku
           </span>
-          <span className="underline decoration-info decoration-2 underline-offset-4">
+          <span className="whitespace-nowrap pb-0.5 underline decoration-info decoration-2 underline-offset-4">
             Tanda Baca EYD
           </span>
-          <span className="underline decoration-secondary decoration-dashed decoration-2 underline-offset-4">
+          <span className="whitespace-nowrap pb-0.5 underline decoration-secondary decoration-dashed decoration-2 underline-offset-4">
             Kata Asing
           </span>
-          <span className="bg-warning/25 underline decoration-warning decoration-2 underline-offset-4 px-1 rounded-xs">
+          <span className="whitespace-nowrap bg-warning/25 underline decoration-warning decoration-2 underline-offset-4 px-1.5 py-0.5 rounded-xs">
             Perlu Revisi
           </span>
         </div>
