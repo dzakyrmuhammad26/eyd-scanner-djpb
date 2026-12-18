@@ -469,7 +469,11 @@ function App() {
         />
       )}
 
-      <main className="flex-1 px-4 py-6 lg:px-8 space-y-4">
+      <main
+        className={`flex-1 px-3 sm:px-4 lg:px-8 pt-4 sm:py-6 space-y-4 ${
+          report ? 'pb-20 sm:pb-6' : 'pb-6'
+        }`}
+      >
         {serverOnline === false && (
           <div role="alert" className="alert alert-soft alert-warning max-w-3xl mx-auto">
             <span>
@@ -554,7 +558,7 @@ function App() {
       />
 
       {toastMessage && (
-        <div className="toast toast-end toast-bottom z-50">
+        <div className={`toast toast-end z-50 ${report ? 'bottom-16 sm:bottom-4' : 'bottom-4'}`}>
           <div className="alert alert-soft alert-info shadow-md py-2 px-3.5 text-xs">
             <span>{toastMessage}</span>
           </div>

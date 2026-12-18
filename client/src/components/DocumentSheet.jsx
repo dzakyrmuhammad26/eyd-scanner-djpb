@@ -253,10 +253,10 @@ function DocumentSheet({
   const useDocumentSerif = serifCount > 0 && serifCount >= sansCount;
 
   return (
-    <article className="max-w-4xl mx-auto bg-base-100 rounded-box border border-base-300 shadow-xs px-6 py-8 sm:px-16 sm:py-12">
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-7 border-b border-base-200 text-xs text-base-content/60 font-sans">
+    <article className="max-w-4xl mx-auto bg-base-100 rounded-box border border-base-300 shadow-xs px-4 py-5 sm:px-16 sm:py-12">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 sm:pb-4 mb-5 sm:mb-7 border-b border-base-200 text-xs text-base-content/60 font-sans">
         <span>Lembar Peninjauan Dokumen</span>
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:gap-4">
           <span className="underline decoration-error decoration-wavy decoration-2 underline-offset-4">
             Typo
           </span>
@@ -300,7 +300,7 @@ function DocumentSheet({
             : 'text-left';
 
           const indentClass =
-            indentLevel >= 2 ? 'pl-12 sm:pl-16' : indentLevel === 1 ? 'pl-6 sm:pl-10' : '';
+            indentLevel >= 2 ? 'pl-8 sm:pl-16' : indentLevel === 1 ? 'pl-4 sm:pl-10' : '';
 
           const hasNoInlineBold = !paragraph.marks || paragraph.marks.length === 0;
           const headingWeightClass = isHeading && hasNoInlineBold ? 'font-bold' : '';

@@ -7,7 +7,7 @@ function Header({ onResetHome }) {
           e.preventDefault();
           onResetHome?.();
         }}
-        className="btn btn-ghost text-xl font-bold"
+        className="btn btn-ghost text-lg sm:text-xl font-bold px-2 sm:px-4"
       >
         EjaanCek DJPb
       </a>

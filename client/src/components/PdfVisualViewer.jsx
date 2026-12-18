@@ -12,6 +12,7 @@ function PdfPageSurface({
   decisions,
   activeCategory,
   activeIssueId,
+  zoom,
   onOpenIssue,
 }) {
   const canvasRef = useRef(null);
@@ -32,7 +33,8 @@ function PdfPageSurface({
         setPageSize({ width: pWidth, height: pHeight });
 
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const renderScale = 1.65 * dpr;
+        const baseScale = window.innerWidth < 640 ? 1.35 : 1.65;
+        const renderScale = baseScale * dpr;
         const hiViewport = page.getViewport({ scale: renderScale });
 
         const canvas = canvasRef.current;
@@ -65,8 +67,11 @@ function PdfPageSurface({
 
   return (
     <div
-      style={{ aspectRatio: `${pageSize.width} / ${pageSize.height}` }}
-      className="relative w-full max-w-4xl mx-auto bg-white shadow-sm border border-base-300 overflow-hidden select-none"
+      style={{
+        aspectRatio: `${pageSize.width} / ${pageSize.height}`,
+        width: zoom > 1 ? `${Math.round(zoom * 100)}%` : '100%',
+      }}
+      className="relative max-w-none sm:max-w-4xl mx-auto bg-white shadow-sm border border-base-300 overflow-hidden select-none"
     >
       <canvas ref={canvasRef} className="w-full h-full block" />
 
@@ -118,7 +123,7 @@ function PdfPageSurface({
                 width: `${box.widthPct}%`,
                 height: `${box.heightPct}%`,
               }}
-              className={`cursor-pointer ${
+              className={`cursor-pointer after:content-[''] after:absolute after:-inset-y-1.5 after:-inset-x-1 ${
                 isFlagged
                   ? 'bg-warning/25 border-b-2 border-warning hover:bg-warning/35 transition-colors'
                   : meta.pdfOverlayClass
@@ -143,6 +148,7 @@ function PdfVisualViewer({
   const [pdfDoc, setPdfDoc] = useState(null);
   const [numPages, setNumPages] = useState(0);
   const [isRendering, setIsRendering] = useState(true);
+  const [zoom, setZoom] = useState(1);
 
   useEffect(() => {
     let active = true;
@@ -190,7 +196,7 @@ function PdfVisualViewer({
 
   if (isRendering) {
     return (
-      <div className="max-w-4xl mx-auto bg-base-100 rounded-box border border-base-300 p-12 flex flex-col items-center gap-3">
+      <div className="max-w-4xl mx-auto bg-base-100 rounded-box border border-base-300 p-8 sm:p-12 flex flex-col items-center gap-3">
         <span className="loading loading-spinner loading-md" />
         <span className="text-sm text-base-content/70">Merender halaman PDF asli...</span>
       </div>
@@ -200,19 +206,55 @@ function PdfVisualViewer({
   if (!pdfDoc) return null;
 
   return (
-    <div className="space-y-6">
-      {Array.from({ length: numPages }, (_, idx) => idx + 1).map((pageNum) => (
-        <PdfPageSurface
-          key={pageNum}
-          pdfDoc={pdfDoc}
-          pageNumber={pageNum}
-          pageIssues={issuesByPage.get(pageNum) || []}
-          decisions={decisions}
-          activeCategory={activeCategory}
-          activeIssueId={activeIssueId}
-          onOpenIssue={onOpenIssue}
-        />
-      ))}
+    <div className="max-w-4xl mx-auto space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-base-content/70 px-1">
+        <span>{numPages} halaman PDF</span>
+        <div className="flex items-center gap-1.5">
+          <div className="join">
+            {[
+              { value: 1, label: 'Pas Layar' },
+              { value: 1.25, label: '125%' },
+              { value: 1.5, label: '150%' },
+            ].map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setZoom(opt.value)}
+                className={`btn btn-xs join-item ${
+                  zoom === opt.value ? 'btn-neutral' : 'btn-ghost'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={onFallbackToTextMode}
+            className="btn btn-ghost btn-xs sm:hidden"
+          >
+            Mode Teks
+          </button>
+        </div>
+      </div>
+
+      <div className={zoom > 1 ? 'overflow-x-auto pb-2' : ''}>
+        <div className="space-y-4 sm:space-y-6">
+          {Array.from({ length: numPages }, (_, idx) => idx + 1).map((pageNum) => (
+            <PdfPageSurface
+              key={pageNum}
+              pdfDoc={pdfDoc}
+              pageNumber={pageNum}
+              pageIssues={issuesByPage.get(pageNum) || []}
+              decisions={decisions}
+              activeCategory={activeCategory}
+              activeIssueId={activeIssueId}
+              zoom={zoom}
+              onOpenIssue={onOpenIssue}
+            />
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

@@ -4,3 +4,17 @@
 @plugin "daisyui" {
   themes: corporate --default, light;
 }
+
+html,
+body {
+  overflow-x: clip;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

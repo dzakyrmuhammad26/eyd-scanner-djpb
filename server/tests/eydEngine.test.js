@@ -903,3 +903,21 @@ test('Reduplikasi berimbuhan (Perundang-undangan, Sebenar-benarnya), istilah Ing
   const safeName = buildSafeDownloadName('../../etc/passwd\r\nX-Injected: 1.docx', '.docx');
   assert.ok(!safeName.includes('..') && !safeName.includes('\r') && !safeName.includes('\n'));
 });
+
+test('Perluasan kosakata KBBI (insidentil, komersil, kontruksi, meminimalisir), gelar bertitik (S.Kom.), dan istilah Inggris majemuk (real-time, best-practice)', () => {
+  initSpellchecker();
+
+  const text =
+    'Petugas, S.Kom. dan A.Md. menyampaikan bahwa kegiatan insidentil dan komersil perlu kontruksi baru untuk meminimalisir hambatan serta di akomodasi secara real-time sesuai best-practice.';
+  const issues = analyzeParagraph(text, 0);
+  const byOrig = new Map(issues.map((i) => [i.original, i]));
+
+  assert.deepEqual(byOrig.get('insidentil')?.suggestions, ['insidental']);
+  assert.deepEqual(byOrig.get('komersil')?.suggestions, ['komersial']);
+  assert.deepEqual(byOrig.get('kontruksi')?.suggestions, ['konstruksi']);
+  assert.deepEqual(byOrig.get('meminimalisir')?.suggestions, ['meminimalkan']);
+  assert.deepEqual(byOrig.get('di akomodasi')?.suggestions, ['diakomodasi']);
+  assert.equal(byOrig.get('real-time')?.category, 'KATA_ASING');
+  assert.equal(byOrig.get('best-practice')?.category, 'KATA_ASING');
+  assert.equal(byOrig.has('m'), false);
+});

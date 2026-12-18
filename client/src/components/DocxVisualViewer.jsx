@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { renderAsync } from 'docx-preview';
 import { CATEGORY_META } from '../utils/reviewHelpers';
 
@@ -8,7 +8,6 @@ function wrapRangeInBlock(textNodesInfo, matchStart, matchEnd, issue) {
   );
   if (affected.length === 0) return false;
 
-  // Potong batas akhir terlebih dahulu agar offset awal tetap valid
   const lastInfo = affected[affected.length - 1];
   const cutEndOffset = matchEnd - lastInfo.start;
   if (cutEndOffset < lastInfo.node.nodeValue.length) {
@@ -29,7 +28,6 @@ function wrapRangeInBlock(textNodesInfo, matchStart, matchEnd, issue) {
   wrapper.setAttribute('tabindex', '0');
   wrapper.setAttribute('role', 'button');
 
-  // Pastikan wrapper selalu mewarisi font-weight (bold heading), ukuran font, dan menjaga spasi
   wrapper.style.fontWeight = 'inherit';
   wrapper.style.fontSize = 'inherit';
   wrapper.style.fontFamily = 'inherit';
@@ -39,7 +37,6 @@ function wrapRangeInBlock(textNodesInfo, matchStart, matchEnd, issue) {
   targetFirstNode.parentNode.insertBefore(wrapper, targetFirstNode);
   wrapper.appendChild(targetFirstNode);
 
-  // Jika kata terpecah di beberapa run dalam DOM DOCX, gabungkan teksnya ke dalam wrapper
   for (let i = 1; i < affected.length; i += 1) {
     const extraNode = affected[i].node;
     if (extraNode.parentNode) {
@@ -66,11 +63,7 @@ function collectBlockTextNodes(blockEl) {
   let current = walker.nextNode();
   while (current) {
     const len = current.nodeValue.length;
-    list.push({
-      node: current,
-      start: cursor,
-      end: cursor + len,
-    });
+    list.push({ node: current, start: cursor, end: cursor + len });
     cursor += len;
     current = walker.nextNode();
   }
@@ -93,15 +86,11 @@ function annotateRenderedDocxDom(rootContainer, paragraphs, issues) {
     const normBlock = initial.fullText.replace(/\s+/g, ' ').trim();
     if (!normBlock) continue;
 
-    // Cari temuan yang teks paragrafnya cocok dengan elemen <p> ini
     const matchingIssues = issues
       .filter((issue) => {
         if (usedIssueIds.has(issue.id)) return false;
         const pText = (paragraphMap.get(issue.paragraphIndex) || '').replace(/\s+/g, ' ').trim();
-        if (pText && (pText === normBlock || normBlock.includes(pText) || pText.includes(normBlock))) {
-          return true;
-        }
-        return false;
+        return pText && (pText === normBlock || normBlock.includes(pText) || pText.includes(normBlock));
       })
       .sort((a, b) => b.start - a.start);
 
@@ -114,9 +103,7 @@ function annotateRenderedDocxDom(rootContainer, paragraphs, issues) {
       const exactNeedle = `${beforeCtx}${issue.original}${afterCtx}`;
       const ctxPos = fresh.fullText.indexOf(exactNeedle);
       const foundStart =
-        ctxPos !== -1
-          ? ctxPos + beforeCtx.length
-          : fresh.fullText.indexOf(issue.original);
+        ctxPos !== -1 ? ctxPos + beforeCtx.length : fresh.fullText.indexOf(issue.original);
 
       if (foundStart !== -1) {
         const wrapped = wrapRangeInBlock(
@@ -141,8 +128,33 @@ function DocxVisualViewer({
   onOpenIssue,
   onFallbackToTextMode,
 }) {
+  const viewportRef = useRef(null);
   const containerRef = useRef(null);
   const [isRendered, setIsRendered] = useState(false);
+  const [fitToWidth, setFitToWidth] = useState(true);
+  const [metrics, setMetrics] = useState({ scale: 1, height: null });
+
+  const recomputeScale = useCallback(() => {
+    const viewport = viewportRef.current;
+    const host = containerRef.current;
+    if (!viewport || !host) return;
+
+    const availableWidth = viewport.clientWidth;
+    const pageEl = host.querySelector('.docx-page');
+    const naturalWidth = Math.max(pageEl?.offsetWidth || 0, host.scrollWidth || 0);
+    const naturalHeight = host.scrollHeight || 0;
+
+    if (!availableWidth || !naturalWidth || !naturalHeight) {
+      setMetrics({ scale: 1, height: null });
+      return;
+    }
+
+    const nextScale = fitToWidth ? Math.min(1, availableWidth / naturalWidth) : 1;
+    setMetrics({
+      scale: nextScale,
+      height: nextScale < 0.999 ? Math.ceil(naturalHeight * nextScale) : null,
+    });
+  }, [fitToWidth]);
 
   useEffect(() => {
     let active = true;
@@ -168,6 +180,7 @@ function DocxVisualViewer({
         if (!active) return;
         annotateRenderedDocxDom(hostEl, paragraphs, issues);
         setIsRendered(true);
+        requestAnimationFrame(recomputeScale);
       } catch {
         if (active) {
           onFallbackToTextMode();
@@ -178,9 +191,17 @@ function DocxVisualViewer({
     return () => {
       active = false;
     };
-  }, [sourceFile, paragraphs, issues, onFallbackToTextMode]);
+  }, [sourceFile, paragraphs, issues, onFallbackToTextMode, recomputeScale]);
 
-  // Sinkronkan garis bawah & teks yang disetujui secara in-place tanpa merender ulang DOCX
+  useEffect(() => {
+    if (!isRendered) return undefined;
+    recomputeScale();
+
+    const observer = new ResizeObserver(recomputeScale);
+    if (viewportRef.current) observer.observe(viewportRef.current);
+    return () => observer.disconnect();
+  }, [isRendered, recomputeScale]);
+
   useEffect(() => {
     const hostEl = containerRef.current;
     if (!hostEl || !isRendered) return;
@@ -227,19 +248,77 @@ function DocxVisualViewer({
   }
 
   return (
-    <div className="max-w-4xl mx-auto">
+    <div className="max-w-4xl mx-auto space-y-2">
       {!isRendered && (
-        <div className="bg-base-100 rounded-box border border-base-300 p-12 flex flex-col items-center gap-3 mb-4">
+        <div className="bg-base-100 rounded-box border border-base-300 p-8 sm:p-12 flex flex-col items-center gap-3 mb-4">
           <span className="loading loading-spinner loading-md" />
           <span className="text-sm text-base-content/70">Merender dokumen Word asli...</span>
         </div>
       )}
 
+      {isRendered && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-base-content/70 px-1">
+          <span>
+            {metrics.scale < 0.99
+              ? `Skala otomatis ${Math.round(metrics.scale * 100)}% (pas lebar layar)`
+              : 'Tampilan Word Asli (100%)'}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <div className="join">
+              <button
+                type="button"
+                onClick={() => setFitToWidth(true)}
+                className={`btn btn-xs join-item ${fitToWidth ? 'btn-neutral' : 'btn-ghost'}`}
+              >
+                Pas Layar
+              </button>
+              <button
+                type="button"
+                onClick={() => setFitToWidth(false)}
+                className={`btn btn-xs join-item ${!fitToWidth ? 'btn-neutral' : 'btn-ghost'}`}
+              >
+                100%
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={onFallbackToTextMode}
+              className="btn btn-ghost btn-xs sm:hidden"
+            >
+              Mode Teks
+            </button>
+          </div>
+        </div>
+      )}
+
       <div
-        ref={containerRef}
-        onClick={handleContainerClick}
-        className="bg-base-100 rounded-box border border-base-300 shadow-xs overflow-x-auto p-2 sm:p-6"
-      />
+        ref={viewportRef}
+        className={`bg-base-100 rounded-box border border-base-300 shadow-xs p-2 sm:p-6 ${
+          fitToWidth ? 'overflow-hidden' : 'overflow-x-auto'
+        }`}
+      >
+        <div
+          style={
+            metrics.height && fitToWidth
+              ? { height: `${metrics.height}px`, overflow: 'hidden' }
+              : undefined
+          }
+        >
+          <div
+            ref={containerRef}
+            onClick={handleContainerClick}
+            style={
+              metrics.scale < 0.999 && fitToWidth
+                ? {
+                    transform: `scale(${metrics.scale})`,
+                    transformOrigin: 'top left',
+                    width: 'max-content',
+                  }
+                : undefined
+            }
+          />
+        </div>
+      </div>
     </div>
   );
 }
