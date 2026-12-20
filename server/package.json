@@ -4,6 +4,9 @@
   "description": "Backend API untuk pemindaian typo dan kesesuaian EYD dokumen DOCX/PDF (DJPb)",
   "type": "module",
   "main": "src/index.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",

@@ -32,7 +32,7 @@ export async function checkHealth() {
     return await parseJsonResponse(response);
   } catch {
     throw new Error(
-      `Tidak dapat terhubung ke server backend (${API_BASE_URL}). Pastikan server Express sudah berjalan.`
+      `Tidak dapat terhubung ke server backend (${API_BASE_URL}). Jika server baru bangun dari mode tidur, tunggu beberapa detik lalu coba lagi.`
     );
   }
 }

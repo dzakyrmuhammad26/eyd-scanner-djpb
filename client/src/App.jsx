@@ -53,6 +53,15 @@ function App() {
     return () => clearTimeout(timer);
   }, [toastMessage]);
 
+  const verifyServerHealth = useCallback(async () => {
+    try {
+      await checkHealth();
+      setServerOnline(true);
+    } catch {
+      setServerOnline(false);
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
     (async () => {
@@ -475,10 +484,18 @@ function App() {
         }`}
       >
         {serverOnline === false && (
-          <div role="alert" className="alert alert-soft alert-warning max-w-3xl mx-auto">
+          <div role="alert" className="alert alert-soft alert-warning max-w-3xl mx-auto text-xs sm:text-sm">
             <span>
-              Server backend belum merespons. Pastikan server Express berjalan di port 4000.
+              Server pemindai belum merespons (mungkin sedang bangun dari mode tidur). Tunggu beberapa
+              detik lalu coba lagi.
             </span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-xs"
+              onClick={verifyServerHealth}
+            >
+              Coba Lagi
+            </button>
           </div>
         )}
 
